@@ -107,6 +107,31 @@ export type Database = {
         };
         Relationships: [];
       };
+      email_accounts: {
+        Row: {
+          confirmed_at: string | null;
+          created_at: string;
+          email: string;
+          is_gmail: boolean;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          confirmed_at?: string | null;
+          created_at?: string;
+          email: string;
+          is_gmail?: never;
+          user_id: string;
+        };
+        Update: {
+          confirmed_at?: string | null;
+          created_at?: string;
+          email?: string;
+          is_gmail?: never;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       master_areas: {
         Row: {
           area_id: number;

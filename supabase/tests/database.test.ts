@@ -13,7 +13,8 @@ const SUPABASE_STUB = `
   create schema auth; create schema storage;
   create table auth.users (
     id uuid primary key default gen_random_uuid(),
-    email text unique, email_confirmed_at timestamptz, raw_user_meta_data jsonb
+    email text unique, email_confirmed_at timestamptz, raw_user_meta_data jsonb,
+    created_at timestamptz default now()
   );
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -159,6 +160,26 @@ describe("what visitors can see", () => {
   it("does not let a user read someone else's private details", async () => {
     const rows = await as(resident, "select user_id from private_details");
     expect(rows).toEqual([{ user_id: resident }]);
+  });
+});
+
+describe("e-mail list", () => {
+  it("follows sign-ups and is readable by admins only", async () => {
+    const id = await signUp(null, "Test.User@Gmail.com");
+    const row = async () =>
+      (await as(admin, "select email, is_gmail from email_accounts where user_id = $1", [id]))[0];
+    expect(await row()).toEqual({ email: "Test.User@Gmail.com", is_gmail: true });
+
+    await db.query("update auth.users set email = 'gmail.com@example.com' where id = $1", [id]);
+    expect(await row()).toEqual({ email: "gmail.com@example.com", is_gmail: false });
+
+    expect(await as(id, "select * from email_accounts")).toEqual([]);
+    expect(await as(resident, "select * from email_accounts")).toEqual([]);
+    await expect(as(null, "select * from email_accounts")).rejects.toThrow(/permission denied/);
+    await expect(as(admin, "delete from email_accounts")).rejects.toThrow(/permission denied/);
+
+    await db.query("delete from auth.users where id = $1", [id]);
+    expect(await row()).toBeUndefined();
   });
 });
 
